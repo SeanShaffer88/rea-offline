@@ -16,8 +16,10 @@ be refreshed explicitly from morluto/rea on GitHub.
 
 USAGE:
   rea-offline scan     <path> [--output report.json] [--rea <path>]
-  rea-offline report   <report.json> [--format text|markdown] [--fail-on <level>]
+  rea-offline report   <report.json> [--format json|text|markdown | --summary-json]
+                       [--fail-on <level>]
                        (render/gate an archived scan or sandbox report; no rescan)
+                       --summary-json omits paths and detailed evidence
   rea-offline sandbox  <installer.exe|.msi> [options] [-- <installer args>...]
   rea-offline gui      [<path>] [--port 8787] [--no-open] [--output page.html]
                        [--from-report]  (open an archived report.json instead;
@@ -177,7 +179,7 @@ fn command_spec(command: &str) -> Option<CommandSpec> {
             &["output", "rea", "format", "fail-on", "timeout", "memory-mb", "max-processes", "sandbox-root"],
             &["quiet", "keep", "fail-on-incomplete"], 1, true,
         ),
-        "report" => spec(&["output", "format", "fail-on"], &["quiet", "fail-on-incomplete"], 1, false),
+        "report" => spec(&["output", "format", "fail-on"], &["quiet", "fail-on-incomplete", "summary-json"], 1, false),
         "gui" => spec(&["output", "rea", "port"], &["quiet", "no-open", "from-report"], 1, false)
             .map(|mut s| { s.optional_positional = true; s }),
         "snapshot" => spec(&["output"], &["quiet", "fail-on-incomplete"], 1, false),
@@ -352,6 +354,31 @@ fn coverage_incomplete(json: &Value) -> Option<bool> {
     }))
 }
 
+fn report_verdict(json: &Value) -> Option<&str> {
+    json.get("verdict").and_then(Value::as_str).or_else(|| {
+        json.get("report").and_then(|body| body.get("verdict")).and_then(Value::as_str)
+    })
+}
+
+/// Summarize a validated archive with only fixed fields and scalar metadata.
+/// Do not copy evidence, diagnostics, external tool output, paths, or names.
+fn archive_summary(json: &Value) -> Value {
+    let file_count = |key| json.get(key)
+        .and_then(|body| body.get("file_count")).cloned().unwrap_or(Value::Null);
+    Value::obj(vec![
+        ("summary_version", Value::num(1)),
+        ("report_schema_version", json.get("schema_version").cloned().unwrap_or(Value::Null)),
+        ("mode", json.get("mode").cloned().unwrap_or(Value::Null)),
+        ("verdict", report_verdict(json).map_or(Value::Null, Value::str)),
+        ("coverage_complete", coverage_incomplete(json).map_or(Value::Null, |partial| Value::Bool(!partial))),
+        ("file_counts", Value::obj(vec![
+            ("report", file_count("report")),
+            ("installer", file_count("installer_report")),
+            ("dropped", file_count("drops_report")),
+        ])),
+    ])
+}
+
 /// Exit code for `--fail-on-incomplete`: 3 when the evidence is partial.
 fn gate_coverage(json: &Value, p: &Parsed) -> rea_offline::Result<u8> {
     if !p.has("fail-on-incomplete") { return Ok(0); }
@@ -374,14 +401,7 @@ fn gate_coverage(json: &Value, p: &Parsed) -> rea_offline::Result<u8> {
 fn gate_verdict(json: &Value, p: &Parsed) -> rea_offline::Result<u8> {
     let Some(level) = p.get("fail-on") else { return Ok(0) };
     let threshold = severity_parse(level)?;
-    let verdict = json
-        .get("verdict")
-        .and_then(Value::as_str)
-        .or_else(|| {
-            json.get("report")
-                .and_then(|r| r.get("verdict"))
-                .and_then(Value::as_str)
-        })
+    let verdict = report_verdict(json)
         .ok_or_else(|| rea_offline::Error::InvalidInput(
             "--fail-on requires a report with a verdict".into()
         ))?;
@@ -480,8 +500,18 @@ fn run(args: &[String]) -> rea_offline::Result<u8> {
         "report" => {
             // Archived evidence is rendered as-is: no target access, no REA
             // subprocess, and no new timestamp. The same gate works offline.
+            let summary = p.has("summary-json");
+            if summary && p.has("format") {
+                return Err(rea_offline::Error::InvalidInput(
+                    "--summary-json cannot be combined with --format".into(),
+                ));
+            }
             let json = app::mode_report(&need(0, "report.json")?)?;
-            emit(&json, &p, format)?;
+            if summary {
+                emit(&archive_summary(&json), &p, Format::Json)?;
+            } else {
+                emit(&json, &p, format)?;
+            }
             gate(&json, &p)
         }
         "sandbox" => {
