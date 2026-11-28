@@ -293,6 +293,46 @@ fn purge_refuses_arbitrary_directories() {
 }
 
 #[test]
+fn report_summary_json_omits_evidence_and_keeps_archive_gate() {
+    use rea_offline::json::{parse, Value};
+    let dir = workdir("summary_json");
+    let archive = dir.join("archived.json");
+    let original = r#"{
+        "schema_version": 3, "mode": "local-scan", "verdict": "low",
+        "target": "SYNTHETIC_PATH_MARKER",
+        "report": {"file_count": 0, "risk_score": 0, "verdict": "low", "files": []}
+    }"#;
+    std::fs::write(&archive, original).unwrap();
+    let result = run(&dir, &["report", "archived.json", "--summary-json", "--fail-on", "low", "--quiet"]);
+    assert_eq!(result.code, 2, "{}", result.stderr);
+    assert!(result.stderr.is_empty());
+    let summary = parse(&result.stdout).unwrap();
+    assert!(!result.stdout.contains("SYNTHETIC_PATH_MARKER"));
+    assert_eq!(summary, parse(r#"{
+        "summary_version": 1, "report_schema_version": 3, "mode": "local-scan",
+        "verdict": "low", "coverage_complete": null,
+        "file_counts": {"report": 0, "installer": null, "dropped": null}
+    }"#).unwrap());
+    let covered = original.replace(r#""files": []"#, r#""files": [], "scan_issues": []"#);
+    std::fs::write(&archive, &covered).unwrap();
+    let complete = run(&dir, &["report", "archived.json", "--summary-json", "--fail-on-incomplete"]);
+    assert_eq!(complete.code, 0, "{}", complete.stderr);
+    assert_eq!(parse(&complete.stdout).unwrap().get("coverage_complete"), Some(&Value::Bool(true)));
+    assert_eq!(std::fs::read_to_string(&archive).unwrap(), covered);
+    let partial = covered.replace(r#""scan_issues": []"#,
+        r#""scan_issues": [{"path":"SYNTHETIC_ISSUE_MARKER","stage":"hash","message":"fixture denied"}]"#);
+    std::fs::write(&archive, partial).unwrap();
+    let incomplete = run(&dir, &["report", "archived.json", "--summary-json", "--fail-on-incomplete"]);
+    assert_eq!(incomplete.code, 3, "{}", incomplete.stderr);
+    assert_eq!(parse(&incomplete.stdout).unwrap().get("coverage_complete"), Some(&Value::Bool(false)));
+    assert!(!incomplete.stdout.contains("SYNTHETIC_ISSUE_MARKER"));
+    let conflict = run(&dir, &["report", "archived.json", "--summary-json", "--format", "markdown"]);
+    assert_eq!(conflict.code, 1);
+    assert!(conflict.stdout.is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn report_command_reopens_archives_without_rescanning_and_gates_them() {
     let dir = workdir("report");
     let sample = dir.join("sample.exe");

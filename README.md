@@ -205,6 +205,12 @@ How Mode B works (blueprint workflow):
 7. Unmounts the hive, recursively purges the sandbox, and verifies
    zero residue — on every exit path.
 
+For local AI, use rea-offline report report.json --summary-json to read only
+a saved report's verdict, coverage status and file counts. Paths, file names
+and detailed evidence are left out. A null coverage status means the saved
+report does not establish whether inspection was complete. Risk and coverage
+exit codes still apply. The command never reopens the original target.
+
 Utilities: `report <report.json>` (render/gate an archived inspection without
 rescanning), `snapshot <dir>`, `diff <before.json> <after.json>`, and
 `purge <rea_sandbox_dir>` (without `--force`, only a `rea_sandbox_*`
