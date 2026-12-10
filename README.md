@@ -1,5 +1,14 @@
 # rea-offline
 
+Inspect local Windows programs and installers, with optional explanations from a local AI model.
+
+Start with the Windows x64 portable ZIP. Reports describe what the tool could observe. They do not certify a file as safe.
+
+[Downloads](https://github.com/SeanShaffer88/rea-offline/releases)
+
+<details>
+<summary>Full guide and reference</summary>
+
 **Offline-first REA client for Windows 11 x64** — inspect local programs,
 analyze installers, and ask a small local model to explain reverse-engineering
 evidence. No Hyper-V, Windows Sandbox, drivers or cloud LLM account is required.
@@ -1212,3 +1221,5 @@ inputs or signature trust. Existing Rust adversarial-input tests remain necessar
 - Mode B also analyzes the installer binary itself (`installer_report`).
 - Job Object active-process ceiling (`--max-processes`, default 32).
 - New `doctor` preflight command (platform, sandbox create/purge rehearsal, REA discovery).
+
+</details>
