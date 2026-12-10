@@ -2,12 +2,18 @@
 
 Inspect local Windows programs and installers, with optional explanations from a local AI model.
 
+**On this page:** [Start here](#start-here) · [Guide](#help-and-reference)
+
+## Start here
+
 Start with the Windows x64 portable ZIP. Reports describe what the tool could observe. They do not certify a file as safe.
 
 [Downloads](https://github.com/SeanShaffer88/rea-offline/releases)
 
+## Help and reference
+
 <details>
-<summary>Full guide and reference</summary>
+<summary>Usage and troubleshooting</summary>
 
 **Offline-first REA client for Windows 11 x64** — inspect local programs,
 analyze installers, and ask a small local model to explain reverse-engineering
@@ -604,37 +610,6 @@ score — the tool is fully functional offline either way. Mode B also
 diffs the whole sandbox tree, so files dropped into the redirected
 user profile are reported in `sandbox_delta`, not just `install\`.
 
-## Development
-
-```bat
-cargo test --release      :: unit + integration + CLI tests, no network
-cargo build --release
-```
-
-CI (`.github/workflows/ci.yml`) runs the tests on Windows **and** Linux, then
-smoke-tests the binary end to end: `doctor`, a synthetic-PE scan in all three
-formats, the `--fail-on` gate, a rendered window, snapshot/diff round trip and
-the purge guard. Compiler and test diagnostics are mirrored as check-run
-annotations and kept as artifacts, so a failure can be read without the job
-log. Builds are published as artifacts (`rea-offline-<os>`) on every green
-run.
-
-Releases are cut by pushing an annotated `vX.Y.Z` tag whose version matches
-`Cargo.toml`. `.github/workflows/release.yml` validates the tag, builds the
-Windows x64 binary, generates grouped notes from the README changelog with
-`scripts/release-notes.py`, and publishes the executable plus its SHA-256
-sidecar. `--since` lets CI exercise the note generator without fetching tags.
-
-## Build (air-gapped)
-
-```bat
-build-windows.bat          :: cargo build --release — no network needed
-```
-
-Requires only a Rust toolchain; `Cargo.toml` declares no dependencies.
-CI (`.github/workflows/ci.yml`) runs `cargo test --release` on Windows
-and Linux.
-
 ## Layout
 
 | Path | Module |
@@ -1221,5 +1196,41 @@ inputs or signature trust. Existing Rust adversarial-input tests remain necessar
 - Mode B also analyzes the installer binary itself (`installer_report`).
 - Job Object active-process ceiling (`--max-processes`, default 32).
 - New `doctor` preflight command (platform, sandbox create/purge rehearsal, REA discovery).
+
+</details>
+
+<details>
+<summary>Build, tests and automation</summary>
+
+## Development
+
+```bat
+cargo test --release      :: unit + integration + CLI tests, no network
+cargo build --release
+```
+
+CI (`.github/workflows/ci.yml`) runs the tests on Windows **and** Linux, then
+smoke-tests the binary end to end: `doctor`, a synthetic-PE scan in all three
+formats, the `--fail-on` gate, a rendered window, snapshot/diff round trip and
+the purge guard. Compiler and test diagnostics are mirrored as check-run
+annotations and kept as artifacts, so a failure can be read without the job
+log. Builds are published as artifacts (`rea-offline-<os>`) on every green
+run.
+
+Releases are cut by pushing an annotated `vX.Y.Z` tag whose version matches
+`Cargo.toml`. `.github/workflows/release.yml` validates the tag, builds the
+Windows x64 binary, generates grouped notes from the README changelog with
+`scripts/release-notes.py`, and publishes the executable plus its SHA-256
+sidecar. `--since` lets CI exercise the note generator without fetching tags.
+
+## Build (air-gapped)
+
+```bat
+build-windows.bat          :: cargo build --release — no network needed
+```
+
+Requires only a Rust toolchain; `Cargo.toml` declares no dependencies.
+CI (`.github/workflows/ci.yml`) runs `cargo test --release` on Windows
+and Linux.
 
 </details>
